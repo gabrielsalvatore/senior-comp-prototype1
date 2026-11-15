@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from pie.config import DEFAULT_CPI_FILE
+from pie.config import DEFAULT_CPI_FILE, DEFAULT_CPI_ITEMS_FILE
 
 
 def load_cpi(path: str | Path = DEFAULT_CPI_FILE) -> pd.DataFrame:
@@ -41,9 +41,34 @@ def relatives(cpi: pd.DataFrame, categories: list[str], start: str, end: str) ->
         if d not in cpi.columns:
             raise KeyError(f"CPI table has no column for date {d}")
     sub = cpi.loc[categories]
-    return (sub[end] / sub[start]).to_numpy(dtype=float)
+    return sub[end].to_numpy(dtype=float) / sub[start].to_numpy(dtype=float)
 
 
 def headline_inflation(cpi: pd.DataFrame, start: str, end: str, row: str = "All items") -> float:
     """Official inflation over the window, from the all-items row."""
-    return float(cpi.loc[row, end] / cpi.loc[row, start] - 1)
+    p0, p1 = cpi.loc[row, [start, end]].to_numpy(dtype=float)
+    return float(p1 / p0 - 1)
+
+
+def load_item_relatives(
+    path: str | Path = DEFAULT_CPI_ITEMS_FILE,
+    end: str = "2025-09",
+    leaves_only: bool = True,
+) -> tuple[list[str], list[str], np.ndarray]:
+    """Monthly item-level CPI as an I x T matrix of price relatives P_t / P_first.
+
+    Reads data/cpi_items.csv (written by scripts/fetch_cpi_items.py). Keeps leaf
+    series (no child item in the file, so nothing is counted twice) observed in
+    every month up to `end`. The default end stops before October 2025, when the
+    federal shutdown halted CPI collection. Returns (item codes, months, R).
+    """
+    df = pd.read_csv(path)
+    for col in ("item_code", "leaf"):
+        if col not in df.columns:
+            raise ValueError(f"{path}: missing required '{col}' column")
+    months = [c for c in date_columns(df.set_index("item_code")) if c <= end]
+    if leaves_only:
+        df = df[df["leaf"] == 1]
+    df = df[df[months].notna().all(axis=1)]
+    levels = df[months].to_numpy(dtype=float)
+    return df["item_code"].tolist(), months, levels / levels[:, :1]

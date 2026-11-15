@@ -49,3 +49,22 @@ REP_COLS = [f"WTREP{i:02d}" for i in range(1, N_REP + 1)]
 DEMOGRAPHIC_VARS = ["FAM_SIZE", "AGE_REF", "SEX_REF", "FAM_TYPE",
                     "BLS_URBN", "CUTENURE", "REGION"]
 ID_AND_WEIGHT_VARS = ["NEWID", "FINLWT21", "FINCBTXM"]
+
+# CPI expenditure-class prefixes (item codes SExx..) -> the 16 categories above.
+# Used to place item-level CPI series (data/cpi_items.csv) inside a category.
+# The longest matching prefix wins.
+CLASS_TO_CATEGORY = {
+    "SEF": "Food at home", "SEFV": "Food away from home",
+    "SEFW": "Alcohol", "SEFX": "Alcohol",
+    "SEHA": "Shelter", "SEHB": "Shelter", "SEHC": "Shelter", "SEHD": "Shelter",
+    "SEHE": "Utilities", "SEHF": "Utilities", "SEHG": "Utilities",
+    "SEH": "Household furnishings",
+    "SEA": "Apparel",
+    "SETA": "Vehicles", "SETB": "Gasoline", "SET": "Transport services",
+    "SEM": "Medical care",
+    "SER": "Recreation",
+    "SEEA": "Education", "SEEB": "Education", "SEE": "Other goods/services",
+    "SEGA": "Tobacco", "SEGB": "Personal care", "SEGC": "Personal care",
+    "SEG": "Other goods/services",
+}
+DEFAULT_CPI_ITEMS_FILE = DEFAULT_CPI_FILE.parent / "cpi_items.csv"
