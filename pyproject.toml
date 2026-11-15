@@ -1,0 +1,42 @@
+[project]
+name = "pie"
+version = "0.2.0"
+description = "Household-level inflation from Consumer Expenditure Survey microdata"
+requires-python = ">=3.10"
+dependencies = ["numpy>=1.26", "pandas>=2.1", "scipy>=1.11"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6.100", "ruff>=0.6", "mypy>=1.10", "pandas-stubs"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra"
+# Apple's Accelerate BLAS raises spurious matmul warnings on M-series Macs (see pie/cli.py).
+filterwarnings = ["ignore:.*encountered in matmul:RuntimeWarning"]
+
+[tool.ruff]
+line-length = 110
+target-version = "py310"
+extend-exclude = [".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "NPY", "SIM", "RUF"]
+ignore = [
+    "E741",    # `I` is the conventional name for the number of items
+    "N806",
+    "RUF001",  # math symbols (φ, Σ, ö) in docstrings are intentional
+    "RUF002",
+    "RUF003",
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["B023"]
+
+[tool.mypy]
+python_version = "3.10"
+files = ["pie", "scripts"]
+ignore_missing_imports = true
+warn_unused_ignores = true
+warn_redundant_casts = true
+check_untyped_defs = true
