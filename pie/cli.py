@@ -5,15 +5,17 @@ from __future__ import annotations
 import argparse
 import time
 import warnings
+from functools import partial
 
 import numpy as np
 
 from pie import benchmark
-from pie.aggregate import basket_effect
+from pie.aggregate import aggregate_first, averaging_matrix, basket_effect, household_first
 from pie.config import CATEGORIES, DEFAULT_CPI_FILE, N_REP
-from pie.cpi import headline_inflation, load_cpi, relatives
+from pie.cpi import headline_inflation, load_cpi, load_item_relatives, relatives
 from pie.groups import label_groups
 from pie.indexes import laspeyres_inflation, weighted_quantile
+from pie.jensen import gap_table
 from pie.load import load_households
 from pie.variance import brr_mean
 from pie.weights import group_mean_shares, plutocratic_weights, spending_shares
@@ -97,17 +99,47 @@ def main(argv: list[str] | None = None) -> None:
             print(f"    {CATEGORIES[i]:<24} share {wr[i]:5.1%} vs {wu[i]:5.1%}   "
                   f"price {rel_peak[i]-1:+6.1%}   -> {contrib[i]*100:+.2f} pp")
 
+    hr("4. Aggregate first vs household first: the Jensen gap (peak year)")
+    print("  D = mean of household indexes; Q = index of the group's average basket (aggregate first).")
+    print("  Laspeyres: D = Q exactly. Paasche/Törnqvist: 0 <= D - Q, inside the Jensen bound.")
+    print("  Current-period shares from Cobb-Douglas (sigma = 1). Gaps in percentage points.\n")
+    gaps = gap_table(W, rel_peak, groups, w, sigma=1.0, min_size=MIN_GROUP_SIZE)
+    wide = gaps.pivot_table(index=["dimension", "group"], columns="formula", sort=False,
+                            values=["gap_pp", "bound_lower_pp", "bound_upper_pp"])
+    print(f"  {'Group':<26}{'Törnqvist gap':>14}{'bound':>18}{'Paasche gap':>13}{'bound':>18}")
+    for (_dim, level), r in wide.iterrows():
+        tq = f"[{r['bound_lower_pp', 'Törnqvist']:.3f}, {r['bound_upper_pp', 'Törnqvist']:.3f}]"
+        pa = f"[{r['bound_lower_pp', 'Paasche']:.3f}, {r['bound_upper_pp', 'Paasche']:.3f}]"
+        tg, pg = r["gap_pp", "Törnqvist"], r["gap_pp", "Paasche"]
+        print(f"  {level!s:<26}{tg:>14.3f}{tq:>18}{pg:>13.3f}{pa:>18}")
+    worst = gaps.loc[gaps.formula != "Laspeyres", "gap_pp"].abs().max()
+    print(f"\n  Largest gap: {worst:.3f} pp. Compare the 95% CI half-widths in section 2.")
+
     if not args.quick:
-        hr("4. Same numbers, three algorithms (H households x 16 categories x T months)")
-        r = benchmark.run(W, groups["Income quintile"].to_numpy(), w)
-        print(f"  A1 naive Python loops      {r['a1']*1000:9.1f} ms")
-        print(f"  A2 dense matrix product    {r['a2']*1000:9.2f} ms   ({r['a1']/r['a2']:,.0f}x faster)")
-        print(f"  A4 aggregate first (G=5)   {r['a4']*1000:9.2f} ms   (group results only)")
-        print(f"  Max difference A1 vs A2:   {r['diff_a1_a2']:.1e}")
-        print(f"  Max difference A4 vs A2:   {r['diff_a4_a2']:.1e}   (identical: (A W) R = A (W R))")
+        hr("5. Same numbers, different algorithms (real item-level CPI prices)")
+        codes, _, R_items = load_item_relatives()
+        rng = np.random.default_rng(0)
+        W_items = benchmark.expand_category_shares(W, codes, rng)
+        R12 = R_items[:, :12]
+        sub_h = 500
+        _, t1 = benchmark.time_fn(partial(benchmark.naive_loops, W_items[:sub_h], R12), repeats=1, warmup=0)
+        _, t2 = benchmark.time_fn(partial(benchmark.matrix_product, W_items, R12))
+        per_h1, per_h2 = t1.min / sub_h, t2.min / len(W_items)
+        print(f"  {len(W_items):,} households x {len(codes)} CPI items x 12 months")
+        print(f"  A1 Python loops   {per_h1 * 1e6:9.1f} µs per household")
+        print(f"  A2 BLAS product   {per_h2 * 1e6:9.3f} µs per household   "
+              f"({per_h1 / per_h2:,.0f}x faster, same O(H·I·T))")
+        _, A_sp = averaging_matrix(groups["Income quintile"].to_numpy(dtype=object), w)
+        _, A_de = averaging_matrix(groups["Income quintile"].to_numpy(dtype=object), w, dense=True)
+        for name, A in (("sparse A", A_sp), ("dense A", A_de)):
+            _, tl = benchmark.time_fn(partial(aggregate_first, A, W_items, R12))
+            _, tr = benchmark.time_fn(partial(household_first, A, W_items, R12))
+            print(f"  {name:<9} (A W) R {tl.min * 1e3:7.2f} ms    A (W R) {tr.min * 1e3:7.2f} ms")
+        print("  Full study (scaling, replicate weights, crossover): python3 -m pie.benchmark --ce DIR")
 
     hr()
     print("  Prototype: 2023 spending shares, 16 categories, national prices.")
+    print("  Theory and proofs: docs/theory.md. Benchmarks: results/benchmark/.")
     print("  Next: 2016/2019 base years, ~250 CPI items via the BLS concordance,")
     print("  regional prices, regression with replicate-weight standard errors.")
 

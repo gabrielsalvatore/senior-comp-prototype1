@@ -15,3 +15,12 @@ venv/
 
 # Keep the CPI input data in the repository
 !data/*.csv
+# Benchmark and analysis outputs are part of the record
+!results/*.csv
+!results/**/*.csv
+
+# Tool caches
+.hypothesis/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/

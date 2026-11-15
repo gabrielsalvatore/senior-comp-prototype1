@@ -1,0 +1,86 @@
+{
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit",
+    "processor": "arm",
+    "python": "3.12.14",
+    "numpy": "2.5.4"
+  },
+  "cpi_items": 169,
+  "months": 117,
+  "households": "CE Interview files (intrvw23)",
+  "quick": false,
+  "seed": 0,
+  "constant_factor": {
+    "slope_A1": 1.0105735808947502,
+    "slope_A2": 0.7453564159403482,
+    "speedup": {
+      "100": 1273.0,
+      "200": 1640.0,
+      "400": 2101.0,
+      "800": 2390.0,
+      "1600": 2643.0
+    }
+  },
+  "scaling": {
+    "H": {
+      "slope": 1.1065594954198514,
+      "slope_upper_half": 1.0298927467514298
+    },
+    "I": {
+      "slope": 0.8656013367354222,
+      "slope_upper_half": 0.9712021061259863
+    },
+    "T": {
+      "slope": 0.5415141790208791,
+      "slope_upper_half": 0.651031645387195
+    }
+  },
+  "group_order": {
+    "dense left": 1.5115667148907728,
+    "dense right": 1.2636156823296076,
+    "sparse left": 1.4418320073931923,
+    "sparse right": 1.238891312357709
+  },
+  "density": {
+    "fastest": [
+      "G=2: dense left",
+      "G=5: dense left",
+      "G=10: dense left",
+      "G=20: sparse right",
+      "G=40: sparse right",
+      "G=80: sparse right",
+      "G=160: sparse right",
+      "G=320: sparse right",
+      "G=640: sparse right",
+      "G=1280: sparse right"
+    ],
+    "dense_over_sparse_left": {
+      "2": 0.4431445562146834,
+      "5": 0.37016887256675834,
+      "10": 0.6175357282099654,
+      "20": 1.1837198835571483,
+      "40": 1.843317914959233,
+      "80": 3.260384687232431,
+      "160": 5.357407393060098,
+      "320": 9.33895979060219,
+      "640": 13.531162092529534,
+      "1280": 18.486669267807603
+    }
+  },
+  "replicates": {
+    "H": 10344,
+    "I": 169,
+    "weight_vectors": 90,
+    "dimensions": 5,
+    "rows": 1620,
+    "nnz": 4493700,
+    "sec_per_dense_op": 3.4694692902853527e-12,
+    "sec_per_sparse_op": 1.3794389305752734e-10,
+    "crossover_C_ops": 127.2500291552224,
+    "crossover_C_calibrated": 167.61682710221655,
+    "crossover_C_measured": 192.42185344500533,
+    "dense_crossover_C_ops": 155.33330744426885,
+    "dense_crossover_C_measured": 161.3446440909358,
+    "dense_over_sparse_density_breakeven": 39.75936418972652
+  }
+}
