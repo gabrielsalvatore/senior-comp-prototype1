@@ -37,6 +37,30 @@ def test_averaging_matrix_skips_string_none_and_nan():
     assert A.nnz == 1
 
 
+@pytest.mark.parametrize("dense", [False, True])
+def test_averaging_matrix_rejects_zero_weight_group(dense):
+    """Group "b" has weights 0 + 0 = 0, so its average would be 0/0. Raise, don't return NaN."""
+    labels = np.array(["a", "b", "b"], dtype=object)
+    w = np.array([1.0, 0.0, 0.0])
+    with pytest.raises(ValueError, match=r"\['b'\]"):
+        averaging_matrix(labels, w, dense=dense)
+
+
+@pytest.mark.parametrize("bad_weight", [-1.0, np.nan])
+def test_averaging_matrix_rejects_negative_or_nan_total(bad_weight):
+    labels = np.array(["a", "b"], dtype=object)
+    with pytest.raises(ValueError, match="non-positive total weight"):
+        averaging_matrix(labels, np.array([1.0, bad_weight]))
+
+
+def test_averaging_matrix_allows_some_zero_weights_in_a_group():
+    """One zero-weight household is fine as long as the group's total is positive."""
+    labels = np.array(["a", "a"], dtype=object)
+    _, A = averaging_matrix(labels, np.array([0.0, 2.0]))
+    np.testing.assert_allclose(A.toarray(), [[0.0, 1.0]])
+    assert np.isfinite(A.data).all()
+
+
 def test_stacked_matrix_matches_blocks():
     rng = np.random.default_rng(1)
     dims = [rng.integers(0, 3, 20), rng.integers(0, 2, 20)]

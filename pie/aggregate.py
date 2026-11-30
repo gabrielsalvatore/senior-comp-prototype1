@@ -37,13 +37,32 @@ def averaging_matrix(
 
     Households whose label is missing belong to no row. Sparse CSR by default;
     dense=True builds the G x H array (only for benchmarking the difference).
+
+    Raises ValueError if any group's total weight is zero, negative or NaN: its
+    average would be 0/0, so it is undefined rather than silently NaN.
     """
+    # DEMO: A is G x H (groups x households). Row g = group g's weights, summing to 1.
+    #       A @ (household data) = every group's weighted average in ONE multiply.
+    # 1) labels -> integers (e.g. Rural=0, Urban=1); missing label -> -1 (no group)
     levels, codes = _group_codes(labels)
     weight = np.asarray(weight, dtype=float)
+    # 2) drop households with no group
     keep = codes >= 0
+    # 3) the 3 arrays a sparse matrix needs: row = group, col = household, val = survey weight
     rows, cols, vals = codes[keep], np.flatnonzero(keep), weight[keep]
+    # 4) total weight per group in one O(H) pass
     totals = np.bincount(rows, weights=vals, minlength=len(levels))
+    # 5) guard: a group whose weights sum to 0 would give 0/0 = NaN in step 6.
+    #    "not > 0" also catches negative and NaN totals. Fail loudly instead.
+    bad = ~(totals > 0)
+    if bad.any():
+        names = [levels[g] for g in np.flatnonzero(bad)]
+        raise ValueError(f"group(s) with non-positive total weight, average is undefined: {names}")
+    # 6) vals / totals[rows]: normalize so each group's row sums to 1
+    # 7) CSR = store only nonzeros. Each household is in 1 group -> at most H nonzeros
+    #    -> O(H) memory instead of O(G*H) for a dense matrix
     A = sparse.csr_matrix((vals / totals[rows], (rows, cols)), shape=(len(levels), len(codes)))
+    # 8) dense=True only exists so the benchmark can compare dense vs sparse
     return levels, (A.toarray() if dense else A)
 
 
@@ -73,6 +92,7 @@ def stacked_averaging_matrix(
 
 def aggregate_first(A: sparse.csr_matrix | Array, S: Array, X: Array) -> Array:
     """(A @ S) @ X: collapse households to groups, then price the group baskets."""
+    # DEMO: average the baskets first (G x I), then price only G baskets: O(H*I + G*I*T)
     return np.asarray((A @ S) @ X)
 
 

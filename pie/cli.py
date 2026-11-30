@@ -45,21 +45,27 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def main(argv: list[str] | None = None) -> None:
     args = parse_args(argv)
+    # DEMO 1) read data/cpi_u.csv: one row per category, one column per date
     cpi = load_cpi(args.cpi)
 
     hr("PIE: household inflation from Consumer Expenditure Survey microdata")
     t0 = time.perf_counter()
+    # DEMO 2) read all fmli*.csv: 18,871 interviews -> 10,344 households (CUID = NEWID // 10)
     df, hh, hh_spend = load_households(args.ce_dir)
+    # DEMO 3) spending / total -> shares, each row sums to 1 (zero-spending households dropped)
     hh, shares = spending_shares(hh, hh_spend)
+    # DEMO 4) W = H x I matrix: 10,344 households x 16 categories
     W = shares.to_numpy()                                    # H x I weight matrix
     print(f"  Loaded {len(df):,} household-quarter interviews -> {len(hh):,} households")
     print(f"  Spending weights: {W.shape[0]:,} households x {W.shape[1]} CPI categories "
           f"({time.perf_counter() - t0:.2f}s)")
 
+    # DEMO 5) price change per category = price_end / price_start (gas: 430.142 / 268.979 = 1.599)
     rel_peak = relatives(cpi, CATEGORIES, *PEAK)
     rel_cum = relatives(cpi, CATEGORIES, *CUMULATIVE)
     cpi_peak = headline_inflation(cpi, *PEAK)
     cpi_cum = headline_inflation(cpi, *CUMULATIVE)
+    # DEMO 6) W @ rel - 1: (H x 16) @ (16) -> every household's inflation in ONE multiply
     pi_peak = laspeyres_inflation(W, rel_peak)
     pi_cum = laspeyres_inflation(W, rel_cum)
     w = hh["FINLWT21"].to_numpy()
@@ -84,6 +90,7 @@ def main(argv: list[str] | None = None) -> None:
             mask = (groups[dim] == level).to_numpy()
             if mask.sum() < MIN_GROUP_SIZE:
                 continue
+            # DEMO 7) weighted group mean + SE from 44 replicate weights (simple loop) -> 95% CI
             e1, s1 = brr_mean(pi_peak, hh, mask)
             e2, s2 = brr_mean(pi_cum, hh, mask)
             print(f"  {level:<26}{mask.sum():>6,}  {e1:6.2%} ±{196*s1:4.2f}pp   {e2:6.2%} ±{196*s2:4.2f}pp")
