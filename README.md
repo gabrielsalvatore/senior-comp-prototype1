@@ -159,3 +159,7 @@ Over December 2019 → December 2023 the rural–urban gap disappears (20.93% vs
 - `pie_demo.py`: backward-compatible entry point that runs `pie.cli`.
 - `feasibility_check.py`: confirms the CE files contain every variable the project needs.
 - `docs/proposal.md`: the project proposal.
+
+## AI use
+
+Claude Code was used to help write the code.
